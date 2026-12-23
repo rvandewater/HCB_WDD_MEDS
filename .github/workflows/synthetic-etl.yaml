@@ -1,4 +1,3 @@
-{% raw -%}
 name: Synthetic ETL
 
 # Generates raw files straight from the packaged spec with MESSY-synth and runs the ETL over them.
@@ -50,14 +49,13 @@ jobs:
         # extraction runs the packaged spec, suMEDS stages included, with the locked MEDS-Extract.
         # Without network access to the ontology packs the enrichment soft-fails, which is recorded too.
         run: |
-{%- endraw %}
-          uvx --python ${{ '{{' }} matrix.python-version {{ '}}' }} --from "MESSY_synth==0.1.1" \
+          uvx --python ${{ matrix.python-version }} --from "MESSY_synth==0.1.1" \
             --with "MEDS-extract>=0.9.2,<0.10" \
-            MESSY-synth ./src/{{ package_name }}/event_configs.yaml -o raw_synthetic/ --explain
-          uv run --locked meds-extract-run spec={{ dataset_name }} output_dir=./meds_synth \
+            MESSY-synth ./src/HCB_WDD_MEDS/event_configs.yaml -o raw_synthetic/ --explain
+          uv run --locked meds-extract-run spec=HCB-WDD output_dir=./meds_synth \
             input_dir=raw_synthetic do_download=false
           for f in dataset.json codes.parquet subject_splits.parquet; do
             test -f "meds_synth/metadata/$f"
           done
           # The stage ran and recorded the enrichment (or, without the packs, a soft failure).
-          jq -e '.sumeds_enrichment.rules == "{{ dataset_name }}"' meds_synth/metadata/dataset.json
+          jq -e '.sumeds_enrichment.rules == "HCB-WDD"' meds_synth/metadata/dataset.json
