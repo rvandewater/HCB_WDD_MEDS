@@ -29,5 +29,5 @@ class TestRules(RulesContract):
     @classmethod
     def example_codes(cls) -> list[str]:
         """The expected codes, and codes of other families that no rule may match."""
-        others = ["MEDS_DEATH", "LAB//LABCREA", "DIAGNOSIS//ICD10CM//UNK", "DIAGNOSIS//ICD10CM//I30-I5A"]
+        others = ["MEDS_DEATH", "LAB//FAKELAB1", "DIAGNOSIS//ICD10CM//UNK", "DIAGNOSIS//ICD10CM//I30-I5A"]
         return [*cls.expected_ontology, *others]

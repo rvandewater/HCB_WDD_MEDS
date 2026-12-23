@@ -59,15 +59,15 @@ TABLES = {
     ],
     "labs": [
         "stay_id,lab_sap_ref,result_num,result_txt,extract_date",
-        "S1,LABCREA,1.1,,2030-01-01 11:00:00",
-        "S1,LABCREA,1.1,,2030-01-01 11:00:00",
-        "S2,LABCREA,,<0.2,2031-02-01 11:00:00",
-        "S3,LABFREE,,made-up text,2032-02-01 11:00:00",
+        "S1,FAKELAB1,1.1,,2030-01-01 11:00:00",
+        "S1,FAKELAB1,1.1,,2030-01-01 11:00:00",
+        "S2,FAKELAB1,,<0.2,2031-02-01 11:00:00",
+        "S3,FAKELAB2,,made-up text,2032-02-01 11:00:00",
     ],
     "laboratory_dic": [
         "lab_sap_ref,lab_descr,units,loinc_code,loinc_name",
-        "LABCREA,Creatinina,mg/dL,2160-0,Made-up creatinine name",
-        "LABFREE,Prova,N.D.,none,",
+        "FAKELAB1,Prova u,mg/dL,2160-0,Made-up creatinine name",
+        "FAKELAB2,Prova dos,N.D.,none,",
     ],
     "vitals": [
         "stay_id,result_date,result_num,result_txt,rc_sap_ref",

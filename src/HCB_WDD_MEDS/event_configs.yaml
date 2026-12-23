@@ -7,11 +7,13 @@
 #     meds-extract-run spec=HCB-WDD output_dir=$MEDS_OUTPUT_DIR
 #
 # Dataset notes that shape the mapping ("page" is the PhysioNet page; "checked" means an aggregate
-# check on v1.0; "inferred" means that neither the page nor a dictionary states it):
+# check on v1.0; "authors' code" is their 2025 extraction code, which the release may differ from;
+# "inferred" means that none of these states it):
 #
 # - A subject is a patient (`patient_ref`). `ward_stays` has one row per ward stay; an episode
 #   (`episode_ref`) is a hospital admission and can hold several stays.
-# - Dates are shifted per patient (page): intervals within a patient are real, calendar years are not.
+# - Dates are shifted per patient (page), by whole weeks (authors' code): intervals, weekdays and times of
+#   day are real, calendar years are not.
 # - Only general-ward stays are released; ICU segments are not (page). An ICU transfer shows only as
 #   the way a ward stay ended.
 # - Age is a band (`60-69`, wider after generalisation, `90+` or `*`), so there is no MEDS_BIRTH.
@@ -145,7 +147,7 @@ ward_stays:
         description: >-
           'Unplanned transfer to the ICU, at the end of the ward stay it ended (ward_stays.to_icu, end_date)'
   # Known only once the ICU stay is over, and that time is not released, so it is placed at hospital
-  # discharge. Days are inferred: whole numbers that never exceed the rest of the hospital stay.
+  # discharge. The unit is calendar days (authors' code).
   icu_length_of_stay:
     code: '"ICU_LENGTH_OF_STAY" if $to_icu::str == "1"'
     time: $hosp_disch_date::"%Y-%m-%d %H:%M:%S"
@@ -204,7 +206,8 @@ labs:
   # The dictionary gives each item one unit, so the unit is code metadata and not part of the code.
   lab:
     code: f"LAB//{$lab_sap_ref}"
-    # "Recorded or extracted" (page): it is not stated which, so a result may have been known later.
+    # Probably when the sample was taken: the source has a separate result time that is not released
+    # (authors' code); the page says "recorded or extracted". So a result may have been known later.
     time: $extract_date::"%Y-%m-%d %H:%M:%S"
     numeric_value: $result_num::?float64
     text_value: $result_txt
@@ -231,7 +234,8 @@ vitals:
       # The pain score is stored as text: 0 to 10 are numbers, the other values are categories.
       _number: >-
         $result_num::?float64 ?? ($result_txt::?float64 if $rc_sap_ref == "DOLOR_ENO")
-      # Units are inferred from the item and its values: the release documents none.
+      # The release documents no units. Those of FC, FR, TEMP, P_ART_S and PULSIOX are from the authors'
+      # code repository; the others are inferred from the item and its values.
       _unit: >-
         "bpm" if $rc_sap_ref == "FC"
         else "breaths/min" if $rc_sap_ref == "FR"

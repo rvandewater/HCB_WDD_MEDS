@@ -76,8 +76,9 @@ Every code has a `description` in `metadata/codes.parquet`:
 
 - **Labs:** the LOINC name and the local name, the `unit`, and a `LOINC//<code>` parent, all from
     `laboratory_dic`. About 95% of lab events have a LOINC parent. `N.D.` and `NA` are read as no unit.
-- **Vitals:** English names written in the spec. **Their units are inferred** from the item and its values,
-    because neither the release nor its page states them. Categorical values are translated by
+- **Vitals:** English names written in the spec. The release does not state their units. The authors' code
+    repository gives those of `FC`, `FR`, `TEMP`, `P_ART_S` and `PULSIOX`; **the others are inferred** from
+    the item and its values. Categorical values are translated by
     `vitals_values_dic`.
 - **Diagnoses and wards:** `icd10_dic` (with `icd10_level`) and `ou_med_ref_dic`.
 - Original-language labels are kept in `lab_descr`, `value_name_es` and `unit_name_ca`.
@@ -123,7 +124,10 @@ ranges such as `I30-I5A`; those are not ICD-10-CM codes and get no parents.
 
 ## Data notes
 
-Read these before defining a task. Each was checked on v1.0 with aggregate queries.
+Read these before defining a task. Counts come from aggregate queries on v1.0. Notes marked † come from the
+extraction and de-identification code that the authors published in 2025
+([Clinical_Deterioration_models](https://github.com/xborrat/Clinical_Deterioration_models)); the released
+version may differ from it, and the authors have not confirmed them.
 
 ### Deaths
 
@@ -131,16 +135,21 @@ Read these before defining a task. Each was checked on v1.0 with aggregate queri
     it shares a timestamp with `HOSPITAL_DISCHARGE`. Every other death is placed at 23:59:59 of its date.
 - **45 patients have events after `MEDS_DEATH`**, because the source dates their death before the recorded
     discharge. They are kept as recorded.
-- **Deaths after discharge are included** (most of the 2,521), but the source and the end of the follow-up
+- **Deaths after discharge are included** (most of the 2,521), but their source and the end of the follow-up
     are not stated. A patient without `MEDS_DEATH` is not known to be alive.
-- To find deaths in hospital, look for `MEDS_DEATH` at or before `HOSPITAL_DISCHARGE`. This finds all but a few of the
-    760 patients the source flags, whose death is dated after the discharge.
+- To find deaths in hospital, look for `MEDS_DEATH` at or before `HOSPITAL_DISCHARGE`. The source's own flag,
+    `hosp_mortality_bin`, also counts deaths up to one day after discharge†, so it marks a few more
+    patients (760 in all).
 
 ### Time
 
-- Dates are shifted per patient. Intervals within a patient are real; calendar years are not.
-- **Labs may be stamped before their result was known.** The page defines `extract_date` as "recorded or
-    extracted" without saying which.
+- **Lab times are probably when the sample was taken, not when the result was known.** The source system has
+    a separate result time, which is not released†. The dataset page only says "recorded or extracted". A
+    model that uses labs at their timestamp may see them before a clinician could.
+- **Dates are shifted per patient by whole weeks**†. Intervals, weekdays and times of day are real; calendar
+    years and dates are not.
+- **Measurements may stop at the end of 2022**†. The extraction kept results from 2022 only, so a stay that
+    continued into 2023 can lack its last vitals and labs. The date shift hides which stays these are.
 - **Diagnoses sit at discharge**, also those present on admission, because the release does not say when
     they were coded. Do not use them to predict during the stay.
 
@@ -149,13 +158,15 @@ Read these before defining a task. Each was checked on v1.0 with aggregate queri
 - **There is no `MEDS_BIRTH`.** Age is a band, sometimes a wide one such as `18-79`, and bands overlap.
 - **ICU stays are not released.** There is no ICU discharge event, and measurements stop during an ICU stay.
 - ICU transfers are rare: 107 stays of 96 patients.
-- `UNK` in sex, nationality, age and diagnosis means suppressed for de-identification. Suppressed
-    diagnoses are the rare ones, so `UNK` is not missing at random.
+- `UNK` in sex, nationality, age and diagnosis means suppressed for de-identification. Suppression
+    targets rare combinations, so `UNK` is not missing at random.
 - Censored labs such as `<5` have a `text_value` and no `numeric_value`.
 - `NEWS_2` is a score computed from other vitals in this table.
-- Exact duplicate rows (609 thousand vitals, about 1,300 labs) are kept once. Implausible values are not removed.
-- `ICU_LENGTH_OF_STAY` is taken to be in days: the unit is not documented, but the values are whole numbers
-    that never exceed the rest of the hospital stay.
+- **One vital code can mix methods**†: `P_ART_S` holds invasive and cuff pressures, `TEMP` several body sites, and
+    `FC` ECG, cuff and pulse rates.
+- Exact duplicate rows (609 thousand vitals, about 1,300 labs) are kept once. For vitals, that merging may explain
+    them. Implausible values are not removed.
+- `ICU_LENGTH_OF_STAY` counts calendar days (midnights passed), not periods of 24 hours†.
 
 ## Testing
 

@@ -76,8 +76,8 @@ def test_events(meds_output: Path):
         "DIAGNOSIS//ICD10CM//I10",
         "DIAGNOSIS//ICD10CM//I30-I5A",
         "DIAGNOSIS//ICD10CM//UNK",
-        "LAB//LABCREA",
-        "LAB//LABFREE",
+        "LAB//FAKELAB1",
+        "LAB//FAKELAB2",
         "VITAL//FC",
         "VITAL//TEMP",
         "VITAL//NEWS_2",
@@ -102,7 +102,7 @@ def test_episode_events_are_not_repeated_per_stay(meds_output: Path):
     assert counts["HOSPITAL_ADMISSION"] == counts["HOSPITAL_DISCHARGE"] == 1
     assert counts["AGE_AT_ADMISSION//60-69"] == counts["ICU_ADMISSION"] == 1
     # Exact duplicate measurements are kept once.
-    assert counts["VITAL//FC"] == counts["LAB//LABCREA"] == 1
+    assert counts["VITAL//FC"] == counts["LAB//FAKELAB1"] == 1
 
 
 def test_outcomes_and_diagnoses_are_not_known_early(meds_output: Path):
@@ -123,8 +123,8 @@ def test_values(meds_output: Path):
         (s, c): (n, t)
         for s, c, n, t in data.select("subject_id", "code", "numeric_value", "text_value").iter_rows()
     }
-    assert values[1, "LAB//LABCREA"] == (pytest.approx(1.1), None)
-    assert values[2, "LAB//LABCREA"] == (None, "<0.2")  # censored: no number
+    assert values[1, "LAB//FAKELAB1"] == (pytest.approx(1.1), None)
+    assert values[2, "LAB//FAKELAB1"] == (None, "<0.2")  # censored: no number
     assert values[1, "VITAL//DOLOR_ENO"] == (3, None)
     assert values[2, "VITAL//DOLOR_ENO//ASLEEP"] == (None, None)
 
@@ -134,12 +134,12 @@ def test_code_metadata(meds_output: Path):
     rows = read_codes(meds_output)
     observed = set(read_events(meds_output)["code"])
     assert not [code for code in observed if not rows[code]["description"]]
-    assert rows["LAB//LABCREA"]["description"] == "Made-up creatinine name (Creatinina)"
-    assert rows["LAB//LABCREA"]["parent_codes"] == ["LOINC//2160-0"]
-    assert rows["LAB//LABCREA"]["unit"] == "mg/dL"
-    assert rows["LAB//LABFREE"]["description"] == "Prova"
-    assert rows["LAB//LABFREE"]["unit"] is None
-    assert rows["LAB//LABFREE"]["parent_codes"] is None
+    assert rows["LAB//FAKELAB1"]["description"] == "Made-up creatinine name (Prova u)"
+    assert rows["LAB//FAKELAB1"]["parent_codes"] == ["LOINC//2160-0"]
+    assert rows["LAB//FAKELAB1"]["unit"] == "mg/dL"
+    assert rows["LAB//FAKELAB2"]["description"] == "Prova dos"
+    assert rows["LAB//FAKELAB2"]["unit"] is None
+    assert rows["LAB//FAKELAB2"]["parent_codes"] is None
     assert rows["VITAL//FC"]["unit"] == "{beats}/min"
     assert rows["VITAL//NEWS_2"]["unit"] is None
     assert "mask" in rows["VITAL//O2_DIS//MASK"]["description"]
