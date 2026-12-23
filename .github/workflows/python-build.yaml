@@ -1,4 +1,3 @@
-{% raw -%}
 name: Publish Python distribution to PyPI
 
 on: push
@@ -35,9 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-{%- endraw %}
-      url: https://pypi.org/p/{{ pypi_name }}
-{%- raw %}
+      url: https://pypi.org/p/HCB-WDD-MEDS
     permissions:
       id-token: write # IMPORTANT: mandatory for trusted publishing
 
@@ -94,4 +91,3 @@ jobs:
           gh release upload
           '${{ github.ref_name }}' dist/**
           --repo '${{ github.repository }}'
-{% endraw -%}

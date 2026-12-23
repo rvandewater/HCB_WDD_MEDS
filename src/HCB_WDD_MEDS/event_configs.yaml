@@ -1,0 +1,294 @@
+# The MESSY (MEDS-Extract Specification Syntax YAML) file for HCB-WDD, the Hospital Clinic Barcelona
+# Ward Deterioration Dataset v1.0 (https://physionet.org/content/barcelona-ward-deterioration/1.0/).
+#
+# This one file *is* the ETL: `etl:` supplies the run settings and post-stages, `sources:` (at the end)
+# says where the raw data comes from, and every other key but `_defaults` is a raw table. Run it with
+#
+#     meds-extract-run spec=HCB-WDD output_dir=$MEDS_OUTPUT_DIR
+#
+# Dataset notes that shape the mapping ("page" is the PhysioNet page; "checked" means an aggregate
+# check on v1.0; "authors' code" is their 2025 extraction code, which the release may differ from;
+# "inferred" means that none of these states it):
+#
+# - A subject is a patient (`patient_ref`). `ward_stays` has one row per ward stay; an episode
+#   (`episode_ref`) is a hospital admission and can hold several stays.
+# - Dates are shifted per patient (page), by whole weeks (authors' code): intervals, weekdays and times of
+#   day are real, calendar years are not.
+# - Only general-ward stays are released; ICU segments are not (page). An ICU transfer shows only as
+#   the way a ward stay ended.
+# - Age is a band (`60-69`, wider after generalisation, `90+` or `*`), so there is no MEDS_BIRTH.
+# - Death is a date without a time of day, and includes deaths after discharge. The source and end of
+#   that follow-up are not stated, so no MEDS_DEATH does not mean alive.
+# - Diagnoses have no time. They are placed at hospital discharge, whatever their `poa` flag, because
+#   that is when a coded diagnosis is known.
+# - `*` (suppressed) and blank ICD codes (suppressed) become `UNK`.
+# - `labs` and `vitals` hold a number or a text per row, never both (checked). Censored results such as
+#   "<5" are text; they stay in `text_value` and get no number.
+# - Exact duplicate rows exist in both (checked); MEDS-Extract's merge keeps one of each.
+
+etl:
+  dataset_name: HCB-WDD
+  cleanup_intermediates: true
+  n_subjects_per_shard: 1000
+  encoding: utf8
+  license: PhysioNet Credentialed Health Data License 1.5.0
+  # Keep the version in step with `sources.dataset_version`.
+  description_uri: https://physionet.org/content/barcelona-ward-deterioration/1.0/
+  raw_source_id_columns: [episode_ref, stay_id, diag_id]
+  # suMEDS's post-stages, in the order its contract tests check. If `sumeds_enrich` cannot run (no
+  # internet, say), the ETL still succeeds, and `suMEDS-enrich <output_dir>` finishes it later.
+  post_stages:
+    - sumeds_link_unit_siblings
+    - sumeds_normalize_units
+    - sumeds_enrich: { rules: HCB-WDD }
+
+_defaults:
+  subject_id: $patient_ref
+
+# `demog_id`, an internal record key, is not extracted.
+demographic:
+  _table:
+    joins:
+      # One value per patient, so that a patient with several stays has one MEDS_DEATH. ISO-8601 text
+      # sorts chronologically. An in-hospital death always belongs to the last episode (checked).
+      ward_stays:
+        key: patient_ref
+        cols:
+          hosp_mortality_date: max
+          hosp_mortality_bin: max
+          hosp_disch_date: max
+    cols:
+      _sex: '"M" if $sex::str == "1" else "F" if $sex::str == "2" else "UNK"'
+      _nationality: '"UNK" if $natio_ref == "*" else $natio_ref'
+  sex:
+    code: f"GENDER//{$_sex}"
+    time: null
+    _metadata:
+      _self:
+        description: >-
+          f"Sex: {'male' if $_sex == 'M' else 'female' if $_sex == 'F' else 'suppressed'}
+          (demographic.sex)"
+  nationality:
+    code: f"NATIONALITY//{$_nationality}"
+    time: null
+    _metadata:
+      _self:
+        description: >-
+          f"Nationality, ISO 3166-1 alpha-2: {'suppressed' if $_nationality == 'UNK' else $_nationality}
+          (demographic.natio_ref)"
+  death:
+    code: MEDS_DEATH
+    # The source gives a date only. A death in hospital on the day of discharge is placed at the
+    # discharge time; any other death at the end of its date, so that no event of that day follows it.
+    time: >-
+      $hosp_disch_date::"%Y-%m-%d %H:%M:%S"
+      if $hosp_mortality_bin::str == "1"
+      and ($hosp_disch_date::"%Y-%m-%d %H:%M:%S")::date == $hosp_mortality_date::"%Y-%m-%d"
+      else ($hosp_mortality_date::"%Y-%m-%d" @ 23:59:59)
+    _metadata:
+      _self:
+        description: >-
+          'Death (MEDS standard code), in hospital or after discharge. The source has a date only: the time
+          is the hospital discharge for a death in hospital on that day, else 23:59:59
+          (ward_stays.hosp_mortality_date)'
+
+# Not extracted, because an event or another column already says it: `care_level_type_ref` (always
+# WARD), `next_care_level` (`to_icu`), `hosp_los`, `hosp_mortality_bin`, `discharge_to_dead_interval`.
+# They also give away the outcome, so they are not kept as extension columns of earlier events either.
+ward_stays:
+  _table:
+    cols:
+      _age_band: '"UNK" if $age_at_admission == "*" else $age_at_admission'
+  # Repeated in every stay of an episode; the rows are identical without `stay_id`, so one remains.
+  hospital_admission:
+    code: HOSPITAL_ADMISSION
+    time: $hosp_adm_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    _metadata:
+      _self:
+        description: "'Hospital admission of an episode with a general-ward stay (ward_stays.hosp_adm_date)'"
+  age_at_admission:
+    code: f"AGE_AT_ADMISSION//{$_age_band}"
+    time: $hosp_adm_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    _metadata:
+      _self:
+        description: >-
+          f"Age at hospital admission, band in years: {'suppressed' if $_age_band == 'UNK' else $_age_band}
+          (ward_stays.age_at_admission)"
+  ward_admission:
+    code: f"WARD_ADMISSION//{$ou_med_ref}"
+    time: $start_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      ou_med_ref_dic:
+        ou_med_ref: $ou_med_ref
+        description: 'f"Start of a general-ward stay; medical unit: {$English} (ward_stays.start_date)"'
+        unit_name_ca: $descr
+  ward_discharge:
+    code: f"WARD_DISCHARGE//{$ou_med_ref}"
+    time: $end_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      ou_med_ref_dic:
+        ou_med_ref: $ou_med_ref
+        description: 'f"End of a general-ward stay; medical unit: {$English} (ward_stays.end_date)"'
+        unit_name_ca: $descr
+  # The ICU stay itself is not released: there is no ICU discharge event and no ICU measurement.
+  icu_admission:
+    code: '"ICU_ADMISSION" if $to_icu::str == "1"'
+    time: $end_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      _self:
+        description: >-
+          'Unplanned transfer to the ICU, at the end of the ward stay it ended (ward_stays.to_icu, end_date)'
+  # Known only once the ICU stay is over, and that time is not released, so it is placed at hospital
+  # discharge. The unit is calendar days (authors' code).
+  icu_length_of_stay:
+    code: '"ICU_LENGTH_OF_STAY" if $to_icu::str == "1"'
+    time: $hosp_disch_date::"%Y-%m-%d %H:%M:%S"
+    numeric_value: $icu_los::?float64
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      _self:
+        description: >-
+          'Length of the ICU stay after an unplanned transfer, in days, placed at hospital discharge
+          (ward_stays.icu_los)'
+        unit: "'d'"
+  hospital_discharge:
+    code: HOSPITAL_DISCHARGE
+    time: $hosp_disch_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    _metadata:
+      _self:
+        description: >-
+          'Hospital discharge, alive or dead, of an episode with a general-ward stay
+          (ward_stays.hosp_disch_date)'
+
+diagnostics:
+  _table:
+    joins:
+      # Aggregated because an episode can have several stays; they agree on all three (checked).
+      ward_stays:
+        key: episode_ref
+        cols: { patient_ref: max, hosp_disch_date: max }
+  # The code is an ICD-10-CM code (`I50.23`), category (`I50`) or, where the release generalised it, a
+  # range such as `I30-I5A`. The dictionary's `level` says which.
+  diagnosis:
+    code: f"DIAGNOSIS//ICD10CM//{$icd10_code ?? 'UNK'}"
+    time: $hosp_disch_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    diag_id: $diag_id
+    diagnosis_class: $class
+    poa: $poa
+    _metadata:
+      icd10_dic:
+        icd10_code: $icd10_code
+        description: $description
+        icd10_level: $level
+      _self:
+        # dftly has no null literal, so a missing value is tested through `??`.
+        description: >-
+          'Diagnosis suppressed for de-identification (diagnostics.icd10_code)'
+          if ($icd10_code ?? "UNK") == "UNK"
+
+labs:
+  _table:
+    joins:
+      ward_stays:
+        key: stay_id
+        cols: [patient_ref, episode_ref]
+  # The dictionary gives each item one unit, so the unit is code metadata and not part of the code.
+  lab:
+    code: f"LAB//{$lab_sap_ref}"
+    # Probably when the sample was taken: the source has a separate result time that is not released
+    # (authors' code); the page says "recorded or extracted". So a result may have been known later.
+    time: $extract_date::"%Y-%m-%d %H:%M:%S"
+    numeric_value: $result_num::?float64
+    text_value: $result_txt
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      laboratory_dic:
+        lab_sap_ref: $lab_sap_ref
+        description: >-
+          f"{$loinc_name} ({$lab_descr})" if /^[0-9]+-[0-9]$/ in $loinc_code
+          else $lab_descr
+        lab_descr: $lab_descr
+        # `N.D.` and `NA` stand for no unit.
+        unit: "$units if not (/^(N[.]D[.]|NA)$/ in $units)"
+        parent_codes: 'f"LOINC//{$loinc_code}" if /^[0-9]+-[0-9]$/ in $loinc_code'
+
+vitals:
+  _table:
+    joins:
+      ward_stays:
+        key: stay_id
+        cols: [patient_ref, episode_ref]
+    cols:
+      # The pain score is stored as text: 0 to 10 are numbers, the other values are categories.
+      _number: >-
+        $result_num::?float64 ?? ($result_txt::?float64 if $rc_sap_ref == "DOLOR_ENO")
+      # The release documents no units. Those of FC, FR, TEMP, P_ART_S and PULSIOX are from the authors'
+      # code repository; the others are inferred from the item and its values.
+      _unit: >-
+        "bpm" if $rc_sap_ref == "FC"
+        else "breaths/min" if $rc_sap_ref == "FR"
+        else "mmHg" if /^P_ART_[SDM]$/ in $rc_sap_ref
+        else "%" if /^(PULSIOX|FIO2)$/ in $rc_sap_ref
+        else "Cel" if $rc_sap_ref == "TEMP"
+        else "L/min" if $rc_sap_ref == "O2_Q"
+        else "mg/dL" if $rc_sap_ref == "GLIC_CAPIL"
+        else "kg" if $rc_sap_ref == "PESO"
+        else "cm" if $rc_sap_ref == "TALLA"
+      _name: >-
+        "Heart rate" if $rc_sap_ref == "FC"
+        else "Respiratory rate" if $rc_sap_ref == "FR"
+        else "Systolic arterial pressure" if $rc_sap_ref == "P_ART_S"
+        else "Diastolic arterial pressure" if $rc_sap_ref == "P_ART_D"
+        else "Mean arterial pressure" if $rc_sap_ref == "P_ART_M"
+        else "Oxygen saturation by pulse oximetry" if $rc_sap_ref == "PULSIOX"
+        else "Fraction of inspired oxygen" if $rc_sap_ref == "FIO2"
+        else "Body temperature" if $rc_sap_ref == "TEMP"
+        else "Oxygen flow" if $rc_sap_ref == "O2_Q"
+        else "Capillary glucose" if $rc_sap_ref == "GLIC_CAPIL"
+        else "Body weight" if $rc_sap_ref == "PESO"
+        else "Body height" if $rc_sap_ref == "TALLA"
+        else "NEWS2 early warning score" if $rc_sap_ref == "NEWS_2"
+        else "Pain score, 0 to 10" if $rc_sap_ref == "DOLOR_ENO"
+        else $rc_sap_ref
+  numeric:
+    code: 'f"VITAL//{$rc_sap_ref}" if ($_number::str ?? "") != ""'
+    time: $result_date::"%Y-%m-%d %H:%M:%S"
+    numeric_value: $_number
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      _self:
+        description: 'f"{$_name} (vitals.rc_sap_ref {$rc_sap_ref})"'
+        unit: $_unit
+  # Categorical observations carry the value in the code; the dictionary translates it.
+  categorical:
+    code: 'f"VITAL//{$rc_sap_ref}//{$result_txt}" if ($_number::str ?? "") == ""'
+    time: $result_date::"%Y-%m-%d %H:%M:%S"
+    episode_ref: $episode_ref
+    stay_id: $stay_id
+    _metadata:
+      vitals_values_dic:
+        rc_sap_ref: $rc_sap_ref
+        result_txt: $result_txt
+        description: 'f"{$rc_sap_ref}: {$English} (vitals.result_txt)"'
+        value_name_es: $descr
+
+sources:
+  dataset_version: "1.0"
+  dataset:
+    - type: physionet
+      base_url: https://physionet.org/files/barcelona-ward-deterioration/${sources.dataset_version}
+      username: ${oc.env:DATASET_DOWNLOAD_USERNAME}
+      password: ${oc.env:DATASET_DOWNLOAD_PASSWORD}

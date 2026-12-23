@@ -1,6 +1,9 @@
 # This workflow finds which files were changed, prints them,
 # and runs `pre-commit` on those files.
 
+# Inspired by the sktime library:
+# https://github.com/alan-turing-institute/sktime/blob/main/.github/workflows/test.yml
+
 name: Code Quality PR
 
 on:
@@ -14,23 +17,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Setup package
+        uses: ./.github/actions/setup
         with:
           python-version: "3.12"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-
-      - name: Install harness
-        run: uv sync
-
       - name: Find modified files
         id: file_changes
-        uses: tj-actions/changed-files@v46.0.5
+        uses: tj-actions/changed-files@v47.0.6
 
-      - name: List modified files
+      - name: List all changed files
         run: echo '${{ steps.file_changes.outputs.all_changed_files }}'
 
       - name: Run pre-commits

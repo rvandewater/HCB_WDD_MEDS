@@ -1,0 +1,21 @@
+# suMEDS enrichment rules for HCB-WDD code metadata (https://github.com/rvandewater/suMEDS).
+#
+# pyproject.toml registers this file as `HCB-WDD`, and the spec's `sumeds_enrich` post-stage names it.
+# For an existing build: `suMEDS-enrich $MEDS_OUTPUT_DIR --rules HCB-WDD`.
+#
+# Labs need no rule: the ETL writes the dictionary's `LOINC//` codes as parents, and suMEDS names
+# parent references of a vocabulary with a pack. ICD-10-CM ranges (`I30-I5A`) are not pack codes.
+schema: sumeds-rules/0.1
+
+ontology:
+  # Codes and categories, with the dot after the category (the format of the ICD-10-CM pack).
+  - id: hcb-wdd-icd10cm-diagnoses
+    pattern: '^DIAGNOSIS//ICD10CM//(?P<code>[A-Z][0-9][0-9A-Z](?:\.[0-9A-Z]{1,4})?)$'
+    vocabulary: ICD10CM
+    validate: pack
+
+hierarchy:
+  # The nearest ICD-10-CM ancestor that is itself a diagnosis code of the dataset.
+  - id: hcb-wdd-diagnosis-parents-in-dataset
+    from_ontology: true
+    rules: [hcb-wdd-icd10cm-diagnoses]

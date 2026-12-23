@@ -10,31 +10,25 @@ from pathlib import Path
 import yaml
 from MEDS_extract.config import MessyConfig
 
-SPEC = "{{ dataset_name }}"
-CONFIG_FP = Path(__file__).parents[1] / "src" / "{{ package_name }}" / "event_configs.yaml"
+SPEC = "HCB-WDD"
+CONFIG_FP = Path(__file__).parents[1] / "src" / "HCB_WDD_MEDS" / "event_configs.yaml"
 NOT_TABLES = {"etl", "sources", "_defaults"}
 
 
 def test_registered_spec_loads():
     config = MessyConfig.load(SPEC)
     assert config.dataset_name == SPEC
-    # TODO: the raw tables of the real release.
-    assert set(config.table_prefixes) == {"patients", "diagnoses", "labs"}
+    assert set(config.table_prefixes) == {"demographic", "ward_stays", "diagnostics", "labs", "vitals"}
 
 
 def test_every_event_describes_its_codes():
-    """Every event block carries a `_self` description, so every code family is described."""
+    """Every event block describes its codes, from its own columns or from a dictionary."""
     raw = yaml.safe_load(CONFIG_FP.read_text())
-    events = {
-        f"{table}/{name}": block
+    undescribed = [
+        f"{table}/{name}"
         for table, blocks in raw.items()
         if table not in NOT_TABLES
         for name, block in blocks.items()
-        if not name.startswith("_")
-    }
-    undescribed = [
-        name
-        for name, block in events.items()
-        if not block.get("_metadata", {}).get("_self", {}).get("description")
+        if not name.startswith("_") and not any("description" in m for m in block["_metadata"].values())
     ]
     assert not undescribed, f"event blocks without a description: {undescribed}"

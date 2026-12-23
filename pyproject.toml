@@ -1,20 +1,90 @@
-[project]
-name = "ETL-MEDS-Template"
-version = "0.0.0"
-description = "Copier template for config-only MEDS-Extract dataset ETL packages (development harness; not published)."
-requires-python = ">=3.11"
+[build-system]
+requires = ["setuptools>=64", "setuptools-scm>=8.0", "wheel"]
+build-backend = "setuptools.build_meta"
 
-[dependency-groups]
-dev = [
-  "pre-commit<4",
-  "copier>=9.4",
-  "pytest",
-  "pytest-copie",
-  "pyyaml",
+[project]
+name = "HCB-WDD-MEDS"
+dynamic = ["version"]
+authors = [
+  { name="Robin van de Water", email="robin.vandewater@hpi.de" },
+]
+description = "An ETL to extract the HCB-WDD dataset into the MEDS format."
+readme = "README.md"
+# Mirrors MEDS-Extract 0.9's own interpreter range; a looser range here admits interpreters it
+# cannot be installed on.
+requires-python = ">=3.11.4,<3.14"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+# The whole ETL is `event_configs.yaml`, run by MEDS-Extract's own `meds-extract-run`. Its
+# `[download]` extra adds `meds-extract-download`, which the runner spawns to stage the raw data.
+# 0.9 writes `unit` in `metadata/codes.parquet` as one String per code (and fails on a code with
+# two units). suMEDS registers the post-stages the spec declares (`sumeds_link_unit_siblings`,
+# `sumeds_normalize_units`, `sumeds_enrich`) and `suMEDS-enrich` for an existing build; its
+# `testing` extra (in the dev group below) holds the contract tests of tests/. Both are capped below
+# the next minor, because their 0.x minors are breaking (MESSY syntax, runner CLI, rules format):
+# raise them deliberately. MEDS-transforms, polars and hydra arrive through them at the versions
+# they fence. MEDS-Extract 0.9.2 is the first release that reads `etl.cleanup_intermediates`; suMEDS
+# 0.6.9 adds `sumeds_link_unit_siblings`'s `link_single_units` option, and 0.6.10 the
+# `UnitComponentContract` the fleet's specs test their unit-suffixed codes with.
+dependencies = [
+    "meds-extract[download]>=0.9.2,<0.10",
+    "sumeds>=0.6.10,<0.7",
 ]
 
-[tool.uv]
-package = false
+[dependency-groups]
+# `shfmt-py` bundles the `shfmt` binary the `mdformat-shfmt` pre-commit hook shells out to.
+# `sumeds[testing]` adds `sumeds.testing`, whose contract tests and helpers tests/ use.
+dev = [
+    "sumeds[testing]>=0.6.10,<0.7",
+    "pre-commit~=3.8",
+    "ruff>=0.11,<1.0",
+    "pytest~=9.0",
+    "shfmt-py==3.12.0.2",
+]
 
-[tool.pytest.ini_options]
-addopts = ["--color=yes"]
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
+
+# Registers the spec with MEDS-Extract's generic runner: after `pip install`,
+# `meds-extract-run spec=HCB-WDD output_dir=...` runs the whole ETL, and the output's
+# provenance metadata is stamped with this package's version.
+[project.entry-points."MEDS_extract.pipelines"]
+"HCB-WDD" = "HCB_WDD_MEDS:event_configs.yaml"
+
+# Registers the suMEDS rules under the same name, so the spec's `sumeds_enrich` stage and
+# `suMEDS-enrich --rules HCB-WDD` find them.
+[project.entry-points."sumeds.rules"]
+"HCB-WDD" = "HCB_WDD_MEDS:sumeds_rules.yaml"
+
+# The spec and the rules are not Python files, so they must be listed, or installed wheels lack them.
+[tool.setuptools.package-data]
+HCB_WDD_MEDS = ["*.yaml"]
+
+[project.urls]
+Homepage = "https://github.com/rvandewater/HCB_WDD_MEDS"
+Issues = "https://github.com/rvandewater/HCB_WDD_MEDS/issues"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "RUF", # Ruff-specific rules
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "SIM108", # ternary operator suggestions
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]

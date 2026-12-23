@@ -1,6 +1,6 @@
 from importlib.metadata import PackageNotFoundError, version
 
-__package_name__ = "{{ pypi_name }}"
+__package_name__ = "HCB-WDD-MEDS"
 
 try:
     __version__ = version(__package_name__)

@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 0.1.0-7-gcd16379
+_src_path: gh:Medical-Event-Data-Standard/ETL_MEDS_Template
+author_email: robin.vandewater@hpi.de
+author_name: Robin van de Water
+dataset_name: HCB-WDD
+github_org: rvandewater
+github_repo: HCB_WDD_MEDS
+has_demo: false
+package_description: An ETL to extract the HCB-WDD dataset into the MEDS format.
+package_name: HCB_WDD_MEDS
+pypi_name: HCB-WDD-MEDS

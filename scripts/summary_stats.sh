@@ -12,13 +12,13 @@
 #   scripts/summary_stats.sh KIND --meds-dir MEDS_DIR                     update from an existing build
 #   scripts/summary_stats.sh KIND ... --compare                           compare with the baseline instead
 #
-# KIND is one of: full{% if has_demo %}, demo{% endif %}. Updating prints how the new statistics differ from the old baseline.
+# KIND is one of: full. Updating prints how the new statistics differ from the old baseline.
 # --compare writes nothing and exits 1 if tests/regression/policy.yaml flags an error.
 set -euo pipefail
 
 # Pinned together with the committed baselines: comparison refuses to diff across stats_schema_version.
 STATS_SPEC="meds_summary_stats==0.1.0"
-KINDS="full{% if has_demo %} demo{% endif %}"
+KINDS="full"
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 REGRESSION_DIR="$REPO_ROOT/tests/regression"
 
@@ -35,16 +35,9 @@ build() {
   case $kind in
     full)
       # The documented one-command build: the ETL, then the spec's suMEDS post-stages.
-      uv run --frozen meds-extract-run spec={{ dataset_name }} do_download=false input_dir="$input" output_dir="$output" >&2 \
+      uv run --frozen meds-extract-run spec=HCB-WDD do_download=false input_dir="$input" output_dir="$output" >&2 \
         && echo "$output"
       ;;
-{%- if has_demo %}
-    demo)
-      # The open demo release, downloaded unless --input-dir gives a local copy.
-      uv run --frozen meds-extract-run spec={{ dataset_name }} dataset_key=demo output_dir="$output" \
-        ${input:+do_download=false} ${input:+"input_dir=$input"} >&2 && echo "$output"
-      ;;
-{%- endif %}
     *) die "unknown kind '$kind' (expected one of: $KINDS)" ;;
   esac
 }

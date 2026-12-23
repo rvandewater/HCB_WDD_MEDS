@@ -1,29 +1,21 @@
-# This CITATION.cff file was generated with cffinit.
-# Visit https://bit.ly/cffinit to generate yours today!
-
 cff-version: 1.2.0
-title: MEDS ETL Template
+title: "HCB-WDD-MEDS"
 message: >-
-  If you use this software, please cite it using the
-  metadata from this file.
+  If you use this software, please cite it using the metadata from this file.
 type: software
 authors:
-  - given-names: Matthew
-    family-names: McDermott
-    email: mattmcdermott8@gmail.com
-    orcid: 'https://orcid.org/0000-0001-6048-9707'
-  - given-names: Robin
-    family-names: van de Water
-    orcid: 'https://orcid.org/0000-0002-2895-4872'
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.17536399
-repository-code: >-
-  https://github.com/Medical-Event-Data-Standard/ETL_MEDS_Template
+  - name: "Robin van de Water"
+    email: "robin.vandewater@hpi.de"
+repository-code: "https://github.com/rvandewater/HCB_WDD_MEDS"
 abstract: >
-  A copier template for config-only MEDS-Extract dataset ETL
-  packages: pip-installable packages whose substance is a
-  single MESSY configuration file registered with
-  MEDS-Extract's generic runner, so converting the dataset
-  to MEDS is a single command.
+  An ETL to extract the HCB-WDD dataset into the MEDS format. Built on MEDS-Extract; the package registers a MESSY
+  configuration file that maps the raw HCB-WDD data to the MEDS format.
 license: MIT
+references:
+  - type: data
+    title: "Hospital Clinic Barcelona Ward Deterioration Dataset"
+    version: "1.0"
+    year: 2026
+    doi: 10.13026/34wm-z966
+    authors:
+      - name: "Borrat Frigola, Xavier, et al."
