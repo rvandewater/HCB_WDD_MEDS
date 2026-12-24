@@ -49,6 +49,7 @@ order:
 | --------------------------------- | -------------------------------- | ---------------------- | -------------- |
 | `GENDER//<M, F, UNK>`             | `demographic.sex`                | none (static)          |                |
 | `NATIONALITY//<ISO code, UNK>`    | `demographic.natio_ref`          | none (static)          |                |
+| `MEDS_BIRTH`                      | `ward_stays.age_at_admission`    | see [Births](#births)  |                |
 | `MEDS_DEATH`                      | `ward_stays.hosp_mortality_date` | see [Deaths](#deaths)  |                |
 | `HOSPITAL_ADMISSION`              | `ward_stays.hosp_adm_date`       | admission              |                |
 | `AGE_AT_ADMISSION//<band>`        | `ward_stays.age_at_admission`    | admission              |                |
@@ -129,6 +130,22 @@ extraction and de-identification code that the authors published in 2025
 ([Clinical_Deterioration_models](https://github.com/xborrat/Clinical_Deterioration_models)); the released
 version may differ from it, and the authors have not confirmed them.
 
+### Births
+
+- **`MEDS_BIRTH` is an estimate.** The release has no birth date and no exact age, only an age band per
+    admission. The birth is the patient's first hospital admission minus the middle of the band (`60-69`
+    gives 65 years), following the midpoint rule of
+    [alignEHR#54](https://github.com/rvandewater/alignEHR/issues/54). It is off by up to about 5 years.
+- **`90+` gives 90.5 years**, the youngest age it allows plus half a year. The true age can be much higher.
+- **1,959 of the 17,457 patients have no `MEDS_BIRTH`**, because their band is suppressed (`*`) or wider than 10
+    years, such as `18-79`. The middle of such a band would say nothing about the patient. They are not a
+    random group, so do not drop them without a check. All patients are adults.
+- Ages computed from `MEDS_BIRTH` take only eight values at the first admission. Treat age as a category, not
+    as a continuous variable. `AGE_AT_ADMISSION//<band>` keeps the band of every admission as recorded; bands
+    can overlap.
+- **`MEDS_BIRTH` comes decades before the first admission.** Use `HOSPITAL_ADMISSION`, not a patient's first
+    event, as the start of their record.
+
 ### Deaths
 
 - **Only the date is known.** A death in hospital on the discharge date is placed at the discharge time, so
@@ -155,7 +172,6 @@ version may differ from it, and the authors have not confirmed them.
 
 ### Cohort and content
 
-- **There is no `MEDS_BIRTH`.** Age is a band, sometimes a wide one such as `18-79`, and bands overlap.
 - **ICU stays are not released.** There is no ICU discharge event, and measurements stop during an ICU stay.
 - ICU transfers are rare: 107 stays of 96 patients.
 - `UNK` in sex, nationality, age and diagnosis means suppressed for de-identification. Suppression
@@ -235,7 +251,12 @@ run `uvx copier update` (with a clean git tree) to pull in template improvements
 Each release that changes the output (codes, columns, values) gets an entry here, newest first: what
 changed, from which version, and how to migrate (an old → new code mapping or regex).
 
-None yet.
+### 0.2.0 (from 0.1.0)
+
+- New event `MEDS_BIRTH`, an estimate from the age band, for the 15,498 patients with a usable band (see
+    [Births](#births)). It is now their first event, so code that reads a patient's first event or the length of
+    their record as the hospital stay must use `HOSPITAL_ADMISSION` instead. No other event changes. To get the
+    0.1.0 output, drop the rows with the code `MEDS_BIRTH`.
 
 ## Citation
 

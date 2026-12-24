@@ -11,7 +11,9 @@ import pytest
 N_SUBJECTS = 10  # MEDS-Extract needs at least one subject in each of the train, tuning and held-out splits
 
 # Patient 1 has two stays in one episode, the first ending in the ICU, and dies at discharge. Patient 2 has
-# two episodes and dies after the second. Patient 3 dies the day before the recorded discharge.
+# two episodes and dies after the second. Patient 3 dies the day before the recorded discharge. Patients 1, 2
+# and 4 to 9 have an age band that gives a birth; those of patients 3 (suppressed) and 10 (wide) do not.
+# Patient 4 moves to the next band between two episodes.
 _STAY_COLUMNS = (
     "stay_id,episode_ref,start_date,end_date,care_level_type_ref,ou_med_ref,seq_num,next_care_level,to_icu,"
     "icu_los,hosp_adm_date,hosp_disch_date,hosp_los,hosp_mortality_bin,hosp_mortality_date,"
@@ -30,9 +32,11 @@ _STAYS = [
     "2032-02-04 10:00:00,3,1,2032-02-03,-1,3,*",
     *(
         f"S{p},E{p},2033-01-01 10:00:00,2033-01-02 10:00:00,WARD,MED,1,,0,,2033-01-01 10:00:00,"
-        f"2033-01-02 10:00:00,1,0,,,{p},40-49"
+        f"2033-01-02 10:00:00,1,0,,,{p},{'18-79' if p == N_SUBJECTS else '40-49'}"
         for p in range(4, N_SUBJECTS + 1)
     ),
+    "S4B,E4B,2033-06-01 10:00:00,2033-06-02 10:00:00,WARD,MED,1,,0,,2033-06-01 10:00:00,"
+    "2033-06-02 10:00:00,1,0,,,4,50-59",
 ]
 
 TABLES = {

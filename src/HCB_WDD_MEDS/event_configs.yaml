@@ -16,7 +16,8 @@
 #   day are real, calendar years are not.
 # - Only general-ward stays are released; ICU segments are not (page). An ICU transfer shows only as
 #   the way a ward stay ended.
-# - Age is a band (`60-69`, wider after generalisation, `90+` or `*`), so there is no MEDS_BIRTH.
+# - Age is a band (`60-69`, wider after generalisation, `90+` or `*`). MEDS_BIRTH is estimated from
+#   10-year bands and `90+` only; the band itself is always kept as AGE_AT_ADMISSION.
 # - Death is a date without a time of day, and includes deaths after discharge. The source and end of
 #   that follow-up are not stated, so no MEDS_DEATH does not mean alive.
 # - Diagnoses have no time. They are placed at hospital discharge, whatever their `poa` flag, because
@@ -49,15 +50,33 @@ _defaults:
 demographic:
   _table:
     joins:
-      # One value per patient, so that a patient with several stays has one MEDS_DEATH. ISO-8601 text
-      # sorts chronologically. An in-hospital death always belongs to the last episode (checked).
+      # One value per patient, so that a patient with several stays has one MEDS_BIRTH and one
+      # MEDS_DEATH. ISO-8601 text sorts chronologically. An in-hospital death always belongs to the
+      # last episode (checked). The lowest band as text, where it is one that MEDS_BIRTH uses, is always
+      # that of the earliest episode with such a band; fewer than 20 patients who have one get no birth,
+      # because a wide or suppressed band of another episode sorts before it (checked).
       ward_stays:
         key: patient_ref
         cols:
           hosp_mortality_date: max
           hosp_mortality_bin: max
           hosp_disch_date: max
+          hosp_adm_date: min
+          age_at_admission: min
     cols:
+      # The middle of a 10-year band: a true age in [60, 70) becomes 65. `90+` has no upper end, so it
+      # gets the youngest age it allows plus half a year. Wide and suppressed bands get none.
+      # The rule is that of https://github.com/rvandewater/alignEHR/issues/54.
+      _birth_age: >-
+        25.0 if $age_at_admission == "20-29"
+        else 35.0 if $age_at_admission == "30-39"
+        else 45.0 if $age_at_admission == "40-49"
+        else 55.0 if $age_at_admission == "50-59"
+        else 65.0 if $age_at_admission == "60-69"
+        else 75.0 if $age_at_admission == "70-79"
+        else 85.0 if $age_at_admission == "80-89"
+        else 90.5 if $age_at_admission == "90+"
+      _birth_days: $_birth_age * 365.25
       _sex: '"M" if $sex::str == "1" else "F" if $sex::str == "2" else "UNK"'
       _nationality: '"UNK" if $natio_ref == "*" else $natio_ref'
   sex:
@@ -76,6 +95,15 @@ demographic:
         description: >-
           f"Nationality, ISO 3166-1 alpha-2: {'suppressed' if $_nationality == 'UNK' else $_nationality}
           (demographic.natio_ref)"
+  birth:
+    code: MEDS_BIRTH
+    time: $hosp_adm_date::"%Y-%m-%d %H:%M:%S" - $_birth_days::days
+    _metadata:
+      _self:
+        description: >-
+          'Birth (MEDS standard code), estimated: the first hospital admission minus the middle of the 10-year
+          age band, or minus 90.5 years for 90+. Up to about 5 years off, more for 90+; absent if the band is
+          wider or suppressed (ward_stays.hosp_adm_date, age_at_admission)'
   death:
     code: MEDS_DEATH
     # The source gives a date only. A death in hospital on the day of discharge is placed at the

@@ -9,7 +9,7 @@ mechanics (column references, parsing, units), not that a real release still mat
 run over the real files can do that, see "Summary statistics" in the README.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -59,10 +59,13 @@ def test_events(meds_output: Path):
         "NATIONALITY//ES",
         "NATIONALITY//FR",
         "NATIONALITY//UNK",
+        "MEDS_BIRTH",
         "MEDS_DEATH",
         "HOSPITAL_ADMISSION",
         "HOSPITAL_DISCHARGE",
+        "AGE_AT_ADMISSION//18-79",
         "AGE_AT_ADMISSION//40-49",
+        "AGE_AT_ADMISSION//50-59",
         "AGE_AT_ADMISSION//60-69",
         "AGE_AT_ADMISSION//90+",
         "AGE_AT_ADMISSION//UNK",
@@ -85,6 +88,21 @@ def test_events(meds_output: Path):
         "VITAL//DOLOR_ENO//ASLEEP",
         "VITAL//O2_DIS//MASK",
     }
+
+
+def test_one_estimated_birth_per_patient_with_a_usable_band(meds_output: Path):
+    births = read_events(meds_output).filter(pl.col("code") == "MEDS_BIRTH").sort("subject_id")
+
+    def born(admission: datetime, age: float) -> datetime:
+        return admission - timedelta(days=age * 365.25)
+
+    assert births.select("subject_id", "time").rows() == [
+        (1, born(datetime(2030, 1, 1, 8), 65)),  # the middle of 60-69
+        (2, born(datetime(2031, 2, 1, 10), 90.5)),  # 90+, from the first of two episodes
+        # Patient 4 is 40-49 and later 50-59: the first episode counts.
+        *((p, born(datetime(2033, 1, 1, 10), 45)) for p in range(4, N_SUBJECTS)),
+        # None for patient 3 (suppressed) and the last one (18-79).
+    ]
 
 
 def test_one_death_per_patient_at_the_documented_time(meds_output: Path):
