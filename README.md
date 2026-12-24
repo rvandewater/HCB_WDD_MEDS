@@ -6,6 +6,7 @@
 [![code-quality](https://github.com/rvandewater/HCB_WDD_MEDS/actions/workflows/code-quality-main.yaml/badge.svg)](https://github.com/rvandewater/HCB_WDD_MEDS/actions/workflows/code-quality-main.yaml)
 ![python](https://img.shields.io/badge/-Python_3.11--3.13-blue?logo=python&logoColor=white)
 [![license](https://img.shields.io/badge/License-MIT-green.svg?labelColor=gray)](https://github.com/rvandewater/HCB_WDD_MEDS#license)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25602529.svg)](https://doi.org/10.5281/zenodo.25602529)
 
 An ETL to extract the Hospital Clinic Barcelona Ward Deterioration Dataset (HCB-WDD) into the MEDS format. Built on [MEDS-Extract](https://github.com/mmcdermott/MEDS_extract), with
 code metadata enriched by [suMEDS](https://github.com/rvandewater/suMEDS).
@@ -261,16 +262,18 @@ changed, from which version, and how to migrate (an old → new code mapping or 
 
 If you use this ETL, cite this software and the dataset you built with it.
 
-**This ETL.** Every GitHub release of this repository is archived on [Zenodo](https://zenodo.org/); the DOI that
-covers all versions will be added here after the first archived release. GitHub's *Cite this repository* button
-reads [`CITATION.cff`](CITATION.cff).
+**This ETL.** Every GitHub release of this repository is archived on [Zenodo](https://zenodo.org/); the DOI
+[10.5281/zenodo.25602529](https://doi.org/10.5281/zenodo.25602529) covers all versions and always resolves to the
+latest one. GitHub's *Cite this repository* button reads [`CITATION.cff`](CITATION.cff).
 
 ```bibtex
 @software{vandewater2026hcbwddmeds,
   author = {van de Water, Robin},
   title = {{HCB-WDD-MEDS}: a {MEDS-Extract} {ETL} for the {Hospital} {Clinic} {Barcelona} {Ward} {Deterioration} {Dataset}},
   year = {2026},
-  url = {https://github.com/rvandewater/HCB_WDD_MEDS}
+  publisher = {Zenodo},
+  doi = {10.5281/zenodo.25602529},
+  url = {https://doi.org/10.5281/zenodo.25602529}
 }
 ```
 
