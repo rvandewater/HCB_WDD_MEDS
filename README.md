@@ -238,9 +238,8 @@ without regenerating the baseline.
 Set up a [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/) for this repository (see
 [the template's instructions](https://github.com/Medical-Event-Data-Standard/ETL_MEDS_Template#pypi)),
 then push a version tag (e.g. `git tag 0.1.0 && git push origin 0.1.0`): the release workflow builds,
-publishes to PyPI and creates a signed GitHub release. Optionally archive releases on
-[Zenodo](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content)
-for a citable DOI, and update `CITATION.cff`.
+publishes to PyPI and creates a signed GitHub release. Zenodo archives each
+GitHub release ([`.zenodo.json`](.zenodo.json) holds its metadata); see [Citation](#citation).
 
 This repository was generated from the
 [ETL_MEDS_Template](https://github.com/Medical-Event-Data-Standard/ETL_MEDS_Template) copier template;
@@ -260,8 +259,46 @@ changed, from which version, and how to migrate (an old → new code mapping or 
 
 ## Citation
 
-Cite the dataset, and this ETL as in [CITATION.cff](CITATION.cff):
+If you use this ETL, cite this software and the dataset you built with it.
 
-> Borrat Frigola, X., Peñafiel Macías, P. A., Ros Alonso, J., Colomé Xicoy, L., Sanjuan, G., Muñoz Rojas, G.,
-> Frid, S. A., Marrero Garcia, R., Ferrando, C., & Armengol de la Hoz, M. Á. (2026). Hospital Clinic
-> Barcelona Ward Deterioration Dataset (version 1.0). PhysioNet. <https://doi.org/10.13026/34wm-z966>
+**This ETL.** Every GitHub release of this repository is archived on [Zenodo](https://zenodo.org/); the DOI that
+covers all versions will be added here after the first archived release. GitHub's *Cite this repository* button
+reads [`CITATION.cff`](CITATION.cff).
+
+```bibtex
+@software{vandewater2026hcbwddmeds,
+  author = {van de Water, Robin},
+  title = {{HCB-WDD-MEDS}: a {MEDS-Extract} {ETL} for the {Hospital} {Clinic} {Barcelona} {Ward} {Deterioration} {Dataset}},
+  year = {2026},
+  url = {https://github.com/rvandewater/HCB_WDD_MEDS}
+}
+```
+
+**HCB-WDD**, as its [PhysioNet page](https://physionet.org/content/barcelona-ward-deterioration/1.0/) asks: the
+dataset and PhysioNet's standard citation. The page lists no separate paper.
+
+- Borrat Frigola, X., Peñafiel Macías, P. A., Ros Alonso, J., Colomé Xicoy, L., Sanjuan, G., Muñoz Rojas, G., Frid, S. A., Marrero Garcia, R., Ferrando, C., & Armengol de la Hoz, M. Á. (2026). Hospital Clinic Barcelona Ward Deterioration Dataset (version 1.0). PhysioNet. RRID:SCR_007345. <https://doi.org/10.13026/34wm-z966>
+- Pollard, T., Moody, B. E., Lehman, L., Gow, B., Fernandes, C., Xie, C., Johnson, A., Mark, R. G., & Heldt, T. (2026). PhysioNet as a global platform for biomedical research. Nature Health, 1(8), 792–795. <https://doi.org/10.1038/s44360-026-00096-z>
+
+```bibtex
+@misc{borratfrigola2026hcbwdd,
+  author = {Borrat Frigola, X. and Pe{\~n}afiel Mac{\'i}as, P. A. and Ros Alonso, J. and Colom{\'e} Xicoy, L. and Sanjuan, G. and Mu{\~n}oz Rojas, G. and Frid, S. A. and Marrero Garcia, R. and Ferrando, C. and Armengol de la Hoz, M. {\'A}.},
+  title = {Hospital Clinic Barcelona Ward Deterioration Dataset},
+  howpublished = {PhysioNet},
+  note = {Version 1.0. RRID:SCR\_007345},
+  year = {2026},
+  doi = {10.13026/34wm-z966},
+  url = {https://doi.org/10.13026/34wm-z966}
+}
+
+@article{pollard2026physionet,
+  author = {Pollard, Tom and Moody, Benjamin and Lehman, Li-wei and Gow, Brian and Fernandes, Chrystinne and Xie, Chen and Johnson, Alistair and Mark, Roger and Heldt, Thomas},
+  title = {{PhysioNet} as a global platform for biomedical research},
+  journal = {Nature Health},
+  volume = {1},
+  number = {8},
+  pages = {792--795},
+  year = {2026},
+  doi = {10.1038/s44360-026-00096-z}
+}
+```
