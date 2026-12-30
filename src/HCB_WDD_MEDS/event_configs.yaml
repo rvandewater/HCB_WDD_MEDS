@@ -8,7 +8,7 @@
 #
 # Dataset notes that shape the mapping ("page" is the PhysioNet page; "checked" means an aggregate
 # check on v1.0; "authors' code" is their 2025 extraction code, which the release may differ from;
-# "inferred" means that none of these states it):
+# "authors" is their answer by email in December 2026; "inferred" means that none of these states it):
 #
 # - A subject is a patient (`patient_ref`). `ward_stays` has one row per ward stay; an episode
 #   (`episode_ref`) is a hospital admission and can hold several stays.
@@ -18,8 +18,10 @@
 #   the way a ward stay ended.
 # - Age is a band (`60-69`, wider after generalisation, `90+` or `*`). MEDS_BIRTH is estimated from
 #   10-year bands and `90+` only; the band itself is always kept as AGE_AT_ADMISSION.
-# - Death is a date without a time of day, and includes deaths after discharge. The source and end of
-#   that follow-up are not stated, so no MEDS_DEATH does not mean alive.
+# - Death is a date without a time of day, and includes deaths after discharge, from hospital records
+#   and the regional health system up to the extraction in 2025 (authors). No MEDS_DEATH means no death
+#   recorded by then. The discharge date can be administrative and later than the death (authors).
+# - Vitals and labs stop at the end of 2022, also in the stays that continued into 2023 (checked).
 # - Diagnoses have no time. They are placed at hospital discharge, whatever their `poa` flag, because
 #   that is when a coded diagnosis is known.
 # - `*` (suppressed) and blank ICD codes (suppressed) become `UNK`.
@@ -234,8 +236,8 @@ labs:
   # The dictionary gives each item one unit, so the unit is code metadata and not part of the code.
   lab:
     code: f"LAB//{$lab_sap_ref}"
-    # Probably when the sample was taken: the source has a separate result time that is not released
-    # (authors' code); the page says "recorded or extracted". So a result may have been known later.
+    # Not when the result was known: the source has a separate result time that is not released (authors).
+    # Probably when the sample was taken; the page says "recorded or extracted".
     time: $extract_date::"%Y-%m-%d %H:%M:%S"
     numeric_value: $result_num::?float64
     text_value: $result_txt
@@ -263,7 +265,8 @@ vitals:
       _number: >-
         $result_num::?float64 ?? ($result_txt::?float64 if $rc_sap_ref == "DOLOR_ENO")
       # The release documents no units. Those of FC, FR, TEMP, P_ART_S and PULSIOX are from the authors'
-      # code repository; the others are inferred from the item and its values.
+      # code repository; those of FIO2, O2_Q, GLIC_CAPIL, PESO and TALLA are confirmed by the authors; those
+      # of P_ART_D and P_ART_M are inferred from P_ART_S.
       _unit: >-
         "bpm" if $rc_sap_ref == "FC"
         else "breaths/min" if $rc_sap_ref == "FR"

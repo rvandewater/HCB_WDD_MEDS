@@ -79,8 +79,9 @@ Every code has a `description` in `metadata/codes.parquet`:
 - **Labs:** the LOINC name and the local name, the `unit`, and a `LOINC//<code>` parent, all from
     `laboratory_dic`. About 95% of lab events have a LOINC parent. `N.D.` and `NA` are read as no unit.
 - **Vitals:** English names written in the spec. The release does not state their units. The authors' code
-    repository gives those of `FC`, `FR`, `TEMP`, `P_ART_S` and `PULSIOX`; **the others are inferred** from
-    the item and its values. Categorical values are translated by
+    repository gives those of `FC`, `FR`, `TEMP`, `P_ART_S` and `PULSIOX`, and the authors confirmed those of
+    `FIO2`, `O2_Q`, `GLIC_CAPIL`, `PESO` and `TALLA`. Only mmHg for `P_ART_D` and `P_ART_M` is inferred, from
+    `P_ART_S`. Categorical values are translated by
     `vitals_values_dic`.
 - **Diagnoses and wards:** `icd10_dic` (with `icd10_level`) and `ou_med_ref_dic`.
 - Original-language labels are kept in `lab_descr`, `value_name_es` and `unit_name_ca`.
@@ -129,7 +130,8 @@ ranges such as `I30-I5A`; those are not ICD-10-CM codes and get no parents.
 Read these before defining a task. Counts come from aggregate queries on v1.0. Notes marked † come from the
 extraction and de-identification code that the authors published in 2025
 ([Clinical_Deterioration_models](https://github.com/xborrat/Clinical_Deterioration_models)); the released
-version may differ from it, and the authors have not confirmed them.
+version may differ from it. "The authors confirmed" refers to their answers to our questions by email in
+December 2026.
 
 ### Births
 
@@ -152,22 +154,27 @@ version may differ from it, and the authors have not confirmed them.
 - **Only the date is known.** A death in hospital on the discharge date is placed at the discharge time, so
     it shares a timestamp with `HOSPITAL_DISCHARGE`. Every other death is placed at 23:59:59 of its date.
 - **45 patients have events after `MEDS_DEATH`**, because the source dates their death before the recorded
-    discharge. They are kept as recorded.
-- **Deaths after discharge are included** (most of the 2,521), but their source and the end of the follow-up
-    are not stated. A patient without `MEDS_DEATH` is not known to be alive.
+    discharge. The authors confirmed that the discharge date is sometimes administrative and can differ from the
+    date of death. The events are kept as recorded.
+- **Deaths after discharge are included** (most of the 2,521). The authors confirmed that the dates come from
+    hospital records and the regional health system, so they cover deaths outside the hospital, up to the data
+    extraction in 2025. No `MEDS_DEATH` means no death recorded by then. The exact extraction date is not
+    given, and the date shift hides how long each patient was followed, so there is no exact censoring time.
 - To find deaths in hospital, look for `MEDS_DEATH` at or before `HOSPITAL_DISCHARGE`. The source's own flag,
     `hosp_mortality_bin`, also counts deaths up to one day after discharge†, so it marks a few more
     patients (760 in all).
 
 ### Time
 
-- **Lab times are probably when the sample was taken, not when the result was known.** The source system has
-    a separate result time, which is not released†. The dataset page only says "recorded or extracted". A
-    model that uses labs at their timestamp may see them before a clinician could.
+- **Lab times are not when the result was known**, but probably when the sample was taken. The source system
+    has a separate result time. The authors confirmed that it is not in the release, and plan no new release
+    soon. A model that uses labs at their timestamp may see them before a clinician could.
 - **Dates are shifted per patient by whole weeks**†. Intervals, weekdays and times of day are real; calendar
     years and dates are not.
-- **Measurements may stop at the end of 2022**†. The extraction kept results from 2022 only, so a stay that
-    continued into 2023 can lack its last vitals and labs. The date shift hides which stays these are.
+- **Measurements stop at the end of 2022**, also for stays that continued into 2023. The authors meant to
+    include data through the end of each episode, but in v1.0 at least 328 stays (1.5%) have no vitals or labs
+    after that point, although they last a day or more longer. The stay, discharge and death events after it are present.
+    Read a long gap at the end of a stay as missing data, not as a stable patient.
 - **Diagnoses sit at discharge**, also those present on admission, because the release does not say when
     they were coded. Do not use them to predict during the stay.
 
